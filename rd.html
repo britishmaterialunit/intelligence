@@ -1779,11 +1779,12 @@
     /* rd: a white page, the drawing centred between header and footer */
     #camoField{ display:none !important; }
     #rdField{
+      width:100%; align-self:stretch;
       min-height:100vh; min-height:100svh;
       display:flex; align-items:center; justify-content:center;
       padding:96px 24px 64px; box-sizing:border-box; background:#fff;
     }
-    #rdField img{ display:block; transform-origin:0 0; user-select:none; -webkit-user-drag:none; touch-action:none; width:auto; height:auto; max-width:min(100%, 900px); max-height:calc(100svh - 160px); }
+    #rdField img{ display:block; transform-origin:0 0; user-select:none; -webkit-user-drag:none; touch-action:none; width:auto; height:auto; max-width:min(100%, 1100px); max-height:100%; }
     /* zoom: the stage clips, the drawing moves inside it */
     #rdStage{ position:relative; overflow:hidden; width:100%; height:calc(100svh - 160px); display:flex; align-items:center; justify-content:center; cursor:zoom-in; touch-action:pan-y; }
     #rdStage.zoomed{ cursor:grab; touch-action:none; }
@@ -1851,7 +1852,7 @@
   </header>
   <main id="rdField">
     <div id="rdStage">
-      <img id="rdImg" src="/Assets/britishdrogue.svg" alt="British Drogue — pattern drawing" draggable="false">
+      <img id="rdImg" src="/Assets/britishdrogue.svg?v=2" width="2864" height="2646" alt="British Drogue — pattern drawing" draggable="false">
     </div>
   </main>
   <div id="rdZoom" role="group" aria-label="Zoom">
