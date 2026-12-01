@@ -1783,7 +1783,25 @@
       display:flex; align-items:center; justify-content:center;
       padding:96px 24px 64px; box-sizing:border-box; background:#fff;
     }
-    #rdField img{ display:block; width:auto; height:auto; max-width:min(100%, 900px); max-height:calc(100svh - 160px); }
+    #rdField img{ display:block; transform-origin:0 0; user-select:none; -webkit-user-drag:none; touch-action:none; width:auto; height:auto; max-width:min(100%, 900px); max-height:calc(100svh - 160px); }
+    /* zoom: the stage clips, the drawing moves inside it */
+    #rdStage{ position:relative; overflow:hidden; width:100%; height:calc(100svh - 160px); display:flex; align-items:center; justify-content:center; cursor:zoom-in; touch-action:pan-y; }
+    #rdStage.zoomed{ cursor:grab; touch-action:none; }
+    #rdStage.dragging{ cursor:grabbing; }
+    #rdZoom{
+      position:fixed; right:20px; bottom:20px; z-index:50; display:flex; gap:1px;
+      background:#e6e6e6; border:1px solid #e6e6e6;
+    }
+    #rdZoom button{
+      width:34px; height:34px; border:0; padding:0; margin:0; background:#fff; color:#1b1b1b;
+      font:12px/1 Helvetica, Arial, sans-serif; letter-spacing:.06em; cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+    }
+    #rdZoom button:hover{ background:#1b1b1b; color:#fff; }
+    #rdZoom svg{ width:14px; height:14px; }
+    #rdZoom path{ stroke:currentColor; stroke-width:1.6; fill:none; }
+    #rdZoomPct{ width:auto !important; padding:0 8px !important; min-width:50px; }
+    body.foot-in #rdZoom{ display:none; }
   </style>
 </head>
 <!-- `entered` from the markup: this page has no front door to open, so the
@@ -1832,8 +1850,15 @@
    </div>
   </header>
   <main id="rdField">
-    <img src="/Assets/britishdrogue.svg" alt="British Drogue — pattern drawing">
+    <div id="rdStage">
+      <img id="rdImg" src="/Assets/britishdrogue.svg" alt="British Drogue — pattern drawing" draggable="false">
+    </div>
   </main>
+  <div id="rdZoom" role="group" aria-label="Zoom">
+    <button type="button" id="rdOut" aria-label="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8 H13.4"/></svg></button>
+    <button type="button" id="rdZoomPct" aria-label="Reset zoom">100%</button>
+    <button type="button" id="rdIn" aria-label="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.6 8 H13.4"/><path d="M8 2.6 V13.4"/></svg></button>
+  </div>
 
   <footer id="siteFooter">
     <div class="foot-inner">
@@ -3079,6 +3104,115 @@
        is loaded again instead. (The home page restores itself in place;
        see resetArchRow there.) */
     window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+  </script>
+  <script>
+    /* ---------- zoom the drawing ----------
+       Pinch (or ctrl + wheel / trackpad pinch), the +/- buttons, or a
+       double-click to zoom in on a point. Once zoomed, drag to move and the
+       wheel pans; the % resets. A plain wheel at 100% still scrolls the page,
+       so the footer stays reachable. */
+    (function rdZoom(){
+      const stage = document.getElementById('rdStage');
+      const img = document.getElementById('rdImg');
+      const pct = document.getElementById('rdZoomPct');
+      if (!stage || !img) return;
+      const MIN = 1, MAX = 12;
+      let s = 1, x = 0, y = 0;
+
+      function clamp(){
+        const w = stage.clientWidth, h = stage.clientHeight;
+        const iw = img.offsetWidth * s, ih = img.offsetHeight * s;
+        const ox = img.offsetLeft, oy = img.offsetTop;
+        // keep the drawing covering the stage when it is bigger than it
+        if (iw <= w) x = (w - iw) / 2 - ox; else x = Math.min(-ox, Math.max(w - iw - ox, x));
+        if (ih <= h) y = (h - ih) / 2 - oy; else y = Math.min(-oy, Math.max(h - ih - oy, y));
+        if (s === 1){ x = 0; y = 0; }
+      }
+      function apply(){
+        clamp();
+        img.style.transform = s === 1 ? '' : `translate(${x}px, ${y}px) scale(${s})`;
+        stage.classList.toggle('zoomed', s > 1);
+        pct.textContent = Math.round(s * 100) + '%';
+      }
+      // zoom about a point given in stage coordinates
+      function zoomAt(ns, px, py){
+        ns = Math.min(MAX, Math.max(MIN, ns));
+        if (s === 1){ x = 0; y = 0; }
+        const ox = img.offsetLeft, oy = img.offsetTop;
+        const lx = (px - ox - x) / s, ly = (py - oy - y) / s;
+        x = px - ox - lx * ns; y = py - oy - ly * ns;
+        s = ns; apply();
+      }
+      function centre(){ return [stage.clientWidth / 2, stage.clientHeight / 2]; }
+      function local(e){ const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+
+      document.getElementById('rdIn').addEventListener('click', () => zoomAt(s * 1.5, ...centre()));
+      document.getElementById('rdOut').addEventListener('click', () => zoomAt(s / 1.5, ...centre()));
+      pct.addEventListener('click', () => { s = 1; apply(); });
+
+      stage.addEventListener('dblclick', e => {
+        const [px, py] = local(e);
+        zoomAt(s >= MAX ? 1 : s * 2, px, py);
+      });
+
+      stage.addEventListener('wheel', e => {
+        if (e.ctrlKey || e.metaKey){            // pinch on a trackpad, or ctrl + wheel
+          e.preventDefault();
+          const [px, py] = local(e);
+          zoomAt(s * Math.exp(-e.deltaY * 0.01), px, py);
+        } else if (s > 1){                       // zoomed: the wheel moves the drawing
+          e.preventDefault();
+          x -= e.deltaX; y -= e.deltaY; apply();
+        }
+      }, { passive:false });
+
+      // drag to pan, two fingers to pinch
+      const pts = new Map();
+      let last = null, pinch = null;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, local(e));
+        if (pts.size === 2){
+          const [a, b] = [...pts.values()];
+          pinch = { d: Math.hypot(a[0]-b[0], a[1]-b[1]), s };
+        } else if (s > 1){
+          last = local(e); stage.classList.add('dragging');
+        }
+        stage.setPointerCapture(e.pointerId);
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        const p = local(e); pts.set(e.pointerId, p);
+        if (pinch && pts.size === 2){
+          const [a, b] = [...pts.values()];
+          const d = Math.hypot(a[0]-b[0], a[1]-b[1]);
+          zoomAt(pinch.s * d / pinch.d, (a[0]+b[0]) / 2, (a[1]+b[1]) / 2);
+        } else if (last){
+          x += p[0] - last[0]; y += p[1] - last[1]; last = p; apply();
+        }
+      });
+      function up(e){
+        pts.delete(e.pointerId);
+        if (pts.size < 2) pinch = null;
+        if (!pts.size){ last = null; stage.classList.remove('dragging'); }
+      }
+      stage.addEventListener('pointerup', up);
+      stage.addEventListener('pointercancel', up);
+
+      document.addEventListener('keydown', e => {
+        if (e.target.closest('input, textarea')) return;
+        if (e.key === '+' || e.key === '='){ zoomAt(s * 1.5, ...centre()); }
+        else if (e.key === '-'){ zoomAt(s / 1.5, ...centre()); }
+        else if (e.key === '0'){ s = 1; apply(); }
+      });
+      window.addEventListener('resize', apply);
+
+      // tuck the controls away once the footer is on screen
+      const foot = document.getElementById('siteFooter');
+      if (foot && 'IntersectionObserver' in window){
+        new IntersectionObserver(([en]) => document.body.classList.toggle('foot-in', en.isIntersecting))
+          .observe(foot);
+      }
+    })();
   </script>
 </body>
 </html>
