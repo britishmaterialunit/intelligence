@@ -62,29 +62,50 @@
     #eaGate{ display:none; }
     html.ea-locked #eaGate{
       position:fixed; inset:0; z-index:60;
-      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+      display:flex; align-items:center; justify-content:center;
     }
-    /* the home row's locked box, on its own */
+    /* The home row's locked box, on its own, at exactly its size there: a
+       fifth of the row (min(92vw,720px) less four 12px gaps), 32px high,
+       13px type — on a phone a fifth of min(96vw,440px) less four 6px gaps,
+       30px, min(12px,2.42vw). It arrives the way the row does: up from
+       20px below, fading in. */
     .nsn-gate{
       position:relative;
-      width:min(80vw, 240px);
+      box-sizing:border-box;
+      width:calc((min(92vw, 720px) - 48px) / 5);
       height:32px; line-height:29px;
+      padding:0 6px;
       border:1.5px solid #e0e0e0;
+      background:var(--bg, #fff);
       color:#c8c8c8;
-      font-size:13px; text-align:center; white-space:nowrap;
-      cursor:pointer;
+      font-family:var(--font); font-size:13px;
+      text-align:center; white-space:nowrap; overflow:hidden;
+      cursor:pointer; user-select:none;
       -webkit-tap-highlight-color:transparent;
+      opacity:0;
+      transform:translateY(20px);
+      transition:opacity .5s cubic-bezier(.4,0,.2,1),
+                 transform .6s cubic-bezier(.65,0,.35,1),
+                 background-color .3s cubic-bezier(.4,0,.2,1);
     }
+    .nsn-gate.in{ opacity:1; transform:none; }
+    .nsn-gate:hover{ background:var(--faint, #f2f2f2); }
     .nsn-gate .ea-lock{
       position:absolute; left:50%; top:50%;
       width:15px; height:15px;
       transform:translate(-50%, -50%);
       pointer-events:none;
     }
-    .ea-gate-note{
-      margin:0;
-      font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
-      color:#b4b4b4;
+    @media (max-width:640px){
+      .nsn-gate{
+        width:calc((min(96vw, 440px) - 24px) / 5);
+        height:30px; line-height:27px;
+        font-size:min(12px, 2.42vw);
+        padding:0 2px;
+      }
+    }
+    @media (prefers-reduced-motion:reduce){
+      .nsn-gate{ transform:none; transition:opacity .5s cubic-bezier(.4,0,.2,1); }
     }
   </style>
 
@@ -2268,8 +2289,17 @@
   <!-- The lock, for a tab that has not entered the number. See the head. -->
   <div id="eaGate">
     <div class="nsn-gate" role="button" tabindex="0" aria-label="Early Access, enter the number">Early Access<img class="ea-lock" src="/lock-solid.svg" alt="" aria-hidden="true" /></div>
-    <p class="ea-gate-note">Enter the number</p>
   </div>
+  <script>
+    /* up into place a beat after the first paint, the way the home row rises */
+    (function(){
+      var g = document.querySelector('.nsn-gate');
+      if (!g || !document.documentElement.classList.contains('ea-locked')) return;
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){
+        setTimeout(function(){ g.classList.add('in'); }, 260);
+      }); });
+    })();
+  </script>
   <!-- The pattern that is already there — see #camoField in the stylesheet. -->
   <div id="camoField" aria-hidden="true"></div>
 
@@ -3829,6 +3859,6 @@
        see resetArchRow there.) */
     window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
   </script>
-  <script src="/nsn.js"></script>
+  <script src="/nsn.js?v=4c7e3ce8"></script>
 </body>
 </html>

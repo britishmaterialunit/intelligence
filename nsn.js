@@ -327,7 +327,7 @@
   var btn = document.getElementById('earlyBtn');
   if (btn) lockBox(btn, false);
   document.querySelectorAll('.nsn-gate').forEach(function(g){
-    if (document.documentElement.classList.contains('ea-locked')) lockBox(g, true);
+    if (document.documentElement.classList.contains('ea-locked')) lockBox(g, false);
   });
 
   /* Back from /earlyaccess through the browser's cache: the page comes back
