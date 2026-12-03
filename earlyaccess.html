@@ -2223,14 +2223,26 @@
     }
     .ea-piece.missing img{ display:none; }
     .ea-piece.missing .ea-wait{ display:block; }
-    .ea-cap{
-      margin:10px 0 0;
-      font-size:10.5px;
-      letter-spacing:.14em;
-      text-transform:uppercase;
-      color:#8a8a8a;
-      text-align:center;
+    /* zoom: pinch, double-click / double-tap, drag to move, + and − */
+    .ea-frame{ touch-action:pan-y; }
+    .ea-frame.zoomed{ touch-action:none; cursor:grab; }
+    .ea-frame.dragging{ cursor:grabbing; }
+    .ea-piece img{ transform-origin:0 0; user-select:none; -webkit-user-select:none; }
+    .ea-piece img.ease{ transition:transform .3s cubic-bezier(.4,0,.2,1); }
+    .ea-zoom{
+      position:absolute; top:10px; right:10px; z-index:2;
+      display:flex; flex-direction:column;
     }
+    .ea-zoom button{
+      width:28px; height:28px; padding:0;
+      border:1.5px solid #e2e2e2; background:var(--bg);
+      color:var(--line); font:300 17px/1 var(--font);
+      cursor:pointer; display:flex; align-items:center; justify-content:center;
+      transition:background-color .25s cubic-bezier(.4,0,.2,1), opacity .25s;
+    }
+    .ea-zoom button + button{ margin-top:-1.5px; }
+    .ea-zoom button:hover{ background:var(--faint); }
+    .ea-zoom button:disabled{ opacity:.35; cursor:default; background:var(--bg); }
     @media (max-width:640px){
       .ea-frame{ aspect-ratio:1 / 1; }
     }
@@ -2499,6 +2511,7 @@
            /patterns/earlyaccess; until it is there the frame says so. -->
       <div class="ws-form ea-view" id="wsForm">
         <div class="ea-frame">
+          <div class="ea-zoom"><button type="button" id="eaZin" aria-label="Zoom in">+</button><button type="button" id="eaZout" aria-label="Zoom out" disabled>&minus;</button></div>
           <figure class="ea-piece on" id="eaChute" role="tabpanel" aria-labelledby="eaTabChute">
             <img src="/patterns/earlyaccess/parachute.svg" alt="Parachute — pattern drawing" draggable="false">
             <span class="ea-wait">Parachute drawing to come</span>
@@ -2508,7 +2521,6 @@
             <span class="ea-wait">Parachute bag drawing to come</span>
           </figure>
         </div>
-        <p class="ea-cap" id="eaCap">Parachute &middot; pattern drawing</p>
       </div>
 
       <!-- ---------- THE DOCK ----------
@@ -3415,7 +3427,6 @@
 
       /* ---------- which piece ---------- */
       const tabs = [...document.querySelectorAll('.ea-tab')];
-      const cap  = document.getElementById('eaCap');
       tabs.forEach(t => t.addEventListener('click', () => {
         tabs.forEach(o => {
           const on = o === t;
@@ -3423,7 +3434,7 @@
           const p = document.getElementById(o.dataset.piece);
           if (p) p.classList.toggle('on', on);
         });
-        if (cap) cap.textContent = t.textContent + ' \u00b7 pattern drawing';
+        if (window.eaZoomReset) window.eaZoomReset();
       }));
       document.querySelectorAll('.ea-piece img').forEach(img => {
         const miss = () => img.closest('.ea-piece').classList.add('missing');
@@ -3433,6 +3444,115 @@
            asked for — so it is asked for once the page has settled */
         if (img.loading === 'lazy') setTimeout(() => { img.loading = 'eager'; }, 1200);
       });
+
+      /* ---------- ZOOM ----------
+         The drawing scales about the pointer (or the pinch's middle) and
+         is held so it never leaves a gap it could fill. Plain scrolling
+         still scrolls the page; a trackpad pinch arrives as ctrl+wheel. */
+      (() => {
+        const frame = document.querySelector('.ea-frame');
+        const zin = document.getElementById('eaZin'), zout = document.getElementById('eaZout');
+        const MAX = 12;
+        let s = 1, x = 0, y = 0;
+        const img = () => document.querySelector('.ea-piece.on img');
+        const box = (im) => {                       // img's untransformed place in the frame
+          const f = im.parentElement;
+          return { l: f.offsetLeft + im.offsetLeft, t: f.offsetTop + im.offsetTop,
+                   w: im.offsetWidth, h: im.offsetHeight,
+                   W: frame.clientWidth, H: frame.clientHeight };
+        };
+        const clamp = (b) => {
+          const fit = (v, size, off, F) => size <= F ? (F - size) / 2 - off
+                                       : Math.min(-off, Math.max(F - off - size, v));
+          x = fit(x, b.w * s, b.l, b.W);
+          y = fit(y, b.h * s, b.t, b.H);
+          if (s === 1) x = y = 0;
+        };
+        const apply = (ease) => {
+          const im = img(); if (!im) return;
+          im.classList.toggle('ease', !!ease);
+          im.style.transform = s === 1 ? '' : `translate(${x}px,${y}px) scale(${s})`;
+          frame.classList.toggle('zoomed', s > 1);
+          zout.disabled = s <= 1; zin.disabled = s >= MAX;
+        };
+        /* zoom by k about a point given in client coordinates */
+        const zoomAt = (k, cx, cy, ease) => {
+          const im = img(); if (!im || !im.naturalWidth) return;
+          const b = box(im), r = frame.getBoundingClientRect();
+          const px = cx - r.left - b.l, py = cy - r.top - b.t;   // in img layout space
+          const ns = Math.min(MAX, Math.max(1, s * k)), q = ns / s;
+          x = px - (px - x) * q; y = py - (py - y) * q; s = ns;
+          clamp(b); apply(ease);
+        };
+        const mid = () => { const r = frame.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+        const reset = (ease) => { const im = img(); s = 1; x = y = 0; document.querySelectorAll('.ea-piece img').forEach(i => { i.style.transform = ''; }); if (im) apply(ease); };
+        window.eaZoomReset = () => reset(false);
+
+        zin.addEventListener('click', () => zoomAt(2, ...mid(), true));
+        zout.addEventListener('click', () => zoomAt(0.5, ...mid(), true));
+        frame.addEventListener('dblclick', (e) => {
+          if (e.target.closest('.ea-zoom')) return;
+          s >= MAX ? reset(true) : zoomAt(2.5, e.clientX, e.clientY, true);
+        });
+        frame.addEventListener('wheel', (e) => {
+          if (!e.ctrlKey && s === 1) return;          // page scroll stays the page's
+          e.preventDefault();
+          if (e.ctrlKey) zoomAt(Math.exp(-e.deltaY * 0.01), e.clientX, e.clientY, false);
+          else { x -= e.deltaX; y -= e.deltaY; clamp(box(img())); apply(false); }
+        }, { passive: false });
+
+        /* mouse: drag to move */
+        let drag = null;
+        frame.addEventListener('pointerdown', (e) => {
+          if (e.pointerType !== 'mouse' || s === 1 || e.button || e.target.closest('.ea-zoom')) return;
+          drag = { sx: e.clientX - x, sy: e.clientY - y }; frame.classList.add('dragging');
+          frame.setPointerCapture(e.pointerId);
+        });
+        frame.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          x = e.clientX - drag.sx; y = e.clientY - drag.sy; clamp(box(img())); apply(false);
+        });
+        const end = () => { drag = null; frame.classList.remove('dragging'); };
+        frame.addEventListener('pointerup', end); frame.addEventListener('pointercancel', end);
+
+        /* touch: pinch, one-finger move once zoomed, double-tap */
+        let t = null, lastTap = 0;
+        const pts = (e) => [...e.touches].map(o => [o.clientX, o.clientY]);
+        frame.addEventListener('touchstart', (e) => {
+          if (e.target.closest('.ea-zoom')) return;
+          const p = pts(e);
+          if (p.length === 2) {
+            e.preventDefault();
+            t = { d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), c: [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2] };
+          } else if (p.length === 1) {
+            const now = Date.now();
+            if (now - lastTap < 300) { e.preventDefault(); s > 1 ? reset(true) : zoomAt(2.5, p[0][0], p[0][1], true); lastTap = 0; t = null; return; }
+            lastTap = now;
+            if (s > 1) { e.preventDefault(); t = { c: p[0] }; } else t = null;
+          }
+        }, { passive: false });
+        frame.addEventListener('touchmove', (e) => {
+          if (!t) return;
+          e.preventDefault(); lastTap = 0;
+          const p = pts(e);
+          if (p.length === 2 && t.d) {
+            const d = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]);
+            const c = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+            x += c[0] - t.c[0]; y += c[1] - t.c[1];
+            zoomAt(d / t.d, c[0], c[1], false);
+            t = { d, c };
+          } else if (p.length === 1) {
+            x += p[0][0] - t.c[0]; y += p[0][1] - t.c[1];
+            clamp(box(img())); apply(false);
+            t = { c: p[0] };
+          }
+        }, { passive: false });
+        frame.addEventListener('touchend', (e) => {
+          const p = pts(e);
+          t = p.length === 1 && s > 1 ? { c: p[0] } : null;
+        });
+        window.addEventListener('resize', () => { if (s > 1) { clamp(box(img())); apply(false); } });
+      })();
 
       /* ---------- NOT A ROBOT ----------
          The box cannot simply be ticked. Pressing it turns the exit mark
