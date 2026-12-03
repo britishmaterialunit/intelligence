@@ -3534,6 +3534,16 @@
           else { x -= e.deltaX; y -= e.deltaY; clamp(box(img())); apply(false); }
         }, { passive: false });
 
+        /* Safari on a Mac: a trackpad pinch comes as gesture events, not
+           ctrl+wheel — left alone it zooms the whole page */
+        let g0 = 1;
+        frame.addEventListener('gesturestart', (e) => { e.preventDefault(); g0 = s; }, { passive: false });
+        frame.addEventListener('gesturechange', (e) => {
+          e.preventDefault();
+          zoomAt((g0 * e.scale) / s, e.clientX, e.clientY, false);
+        }, { passive: false });
+        frame.addEventListener('gestureend', (e) => e.preventDefault(), { passive: false });
+
         /* mouse: drag to move */
         let drag = null;
         frame.addEventListener('pointerdown', (e) => {
