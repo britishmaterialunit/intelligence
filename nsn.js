@@ -32,9 +32,18 @@
 
   var css = [
     '.nsn{ position:relative; display:inline-flex; align-items:center; white-space:nowrap;',
-    '  font-variant-numeric:tabular-nums; color:#c8c8c8; line-height:1; cursor:text; }',
-    '.nsn-c{ display:inline-block; width:.64em; text-align:center; transition:color .18s cubic-bezier(.4,0,.2,1); }',
-    '.nsn-c.hy{ width:.5em; }',
+    '  font-variant-numeric:tabular-nums; color:#d2d2d2; line-height:1; cursor:text; }',
+    /* Every slot is a 1em box with its content centred in it. The font's
+       own asterisk sits up at cap height and its hyphen down at x-height,
+       so neither is used: the star is drawn, centred on the box, and the
+       hyphen is a bar through the same centre, level with the star's
+       middle stroke. Digits centre on the same line. */
+    '.nsn-c{ display:inline-flex; align-items:center; justify-content:center; width:.64em; height:1em;',
+    '  transition:color .18s cubic-bezier(.4,0,.2,1); }',
+    '.nsn-c.hy{ width:.55em; }',
+    '.nsn-star{ display:block; width:.56em; height:.56em; overflow:visible; }',
+    '.nsn-star path{ fill:none; stroke:currentColor; stroke-width:2.3; stroke-linecap:round; }',
+    '.nsn-bar{ display:block; width:.36em; height:.07em; min-height:1px; border-radius:1px; background:currentColor; }',
     '.nsn-c.on{ color:var(--ink, #111); }',
     /* the next slot to fill breathes, so it is plain whose turn it is */
     '.nsn.live .nsn-c.next{ animation:nsnBlink 1.05s steps(1) infinite; }',
@@ -50,7 +59,9 @@
     '  font-size:16px; outline:none; -webkit-appearance:none; appearance:none; }',
     /* the header box: the word goes back a shade more and the mask stands
        where the padlock stood */
-    '#earlyBtn .nsn{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); color:#a9a9a9; }',
+    /* `translate`, not transform: the shake animates transform, and the
+       two must not overwrite one another */
+    '#earlyBtn .nsn{ position:absolute; left:50%; top:50%; translate:-50% -50%; color:#a9a9a9; }',
     '#earlyBtn.nsn-open{ color:#ececec !important; cursor:text !important; }',
     '#earlyBtn .ea-lock{ transition:opacity .3s cubic-bezier(.4,0,.2,1); }',
     '#earlyBtn.nsn-open .ea-lock{ opacity:0; }',
@@ -99,6 +110,12 @@
         cells.push(c);
       }
     });
+    var STAR = '<svg class="nsn-star" viewBox="-10 -10 20 20" aria-hidden="true"><path d="M-8 0H8M-4 -6.93L4 6.93M4 -6.93L-4 6.93"/></svg>';
+    function put(c, ch){
+      if (ch === '*') c.innerHTML = STAR;
+      else if (ch === '-') c.innerHTML = '<span class="nsn-bar"></span>';
+      else c.textContent = ch;
+    }
     var digits = cells.filter(function(c){ return c.classList.contains('d'); });
 
     var input = document.createElement('input');
@@ -122,7 +139,7 @@
       var v = input.value;
       digits.forEach(function(c, i){
         var on = i < v.length;
-        c.textContent = on ? v[i] : '*';
+        put(c, on ? v[i] : '*');
         c.classList.toggle('on', on);
         c.classList.toggle('next', i === v.length);
       });
@@ -132,12 +149,12 @@
     function typeOut(){
       var my = ++run;
       cells.forEach(function(c){ c.textContent = ''; });
-      if (calm){ cells.forEach(function(c){ c.textContent = c.dataset.ch; }); done(); return; }
+      if (calm){ cells.forEach(function(c){ put(c, c.dataset.ch); }); done(); return; }
       var i = 0;
       (function step(){
         if (my !== run) return;
         if (i >= cells.length){ done(); return; }
-        cells[i].textContent = cells[i].dataset.ch;
+        put(cells[i], cells[i].dataset.ch);
         i++;
         setTimeout(step, 34);
       })();
@@ -216,6 +233,15 @@
           if (api.onclose) api.onclose();
         });
       },
+      /* straight back to the padlock, no untyping: the reader has moved on */
+      dismiss: function(){
+        run++;
+        busy = false;
+        typed = false;
+        if (document.activeElement === input) input.blur();
+        if (el.parentNode) el.parentNode.removeChild(el);
+        if (api.onclose) api.onclose();
+      },
       reset: function(){
         run++;
         busy = false;
@@ -276,6 +302,27 @@
       bm.open();
     });
     window.addEventListener('resize', function(){ if (bm) fitBox(bm.el); });
+
+    /* Moving away from the box puts the padlock back: a scroll, a wheel, a
+       swipe, the arrow, or a press anywhere else. Left open, the focused
+       field held the page while it was being carried to the footer and it
+       stopped half way. */
+    var y0 = 0;
+    function away(){ if (bm) bm.dismiss(); }
+    btn.addEventListener('click', function(){ if (bm) y0 = window.scrollY; });
+    window.addEventListener('wheel', away, { passive:true, capture:true });
+    window.addEventListener('touchmove', away, { passive:true, capture:true });
+    window.addEventListener('scroll', function(){
+      if (bm && Math.abs(window.scrollY - y0) > 4) away();
+    }, { passive:true, capture:true });
+    document.addEventListener('pointerdown', function(e){
+      if (bm && !btn.contains(e.target)) away();
+    }, true);
+    document.addEventListener('keydown', function(e){
+      if (!bm) return;
+      if (['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].indexOf(e.key) >= 0 &&
+          !(e.target && e.target.classList && e.target.classList.contains('nsn-in'))) away();
+    }, true);
   }
 
   /* Back from /earlyaccess through the browser's cache: the page comes back
