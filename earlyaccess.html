@@ -2360,7 +2360,10 @@
       margin-bottom:6px;
     }
     .ec-ok path{ fill:none; stroke:#fff; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-    .ec-ok[disabled]{ opacity:.25; cursor:default; }
+    .ec-ok:hover{ opacity:.85; }
+    .ec-count{ color:#b00020; }
+    body.ea-checking .ec-box.ec-no{ animation:ecNo .42s cubic-bezier(.36,.07,.19,.97); }
+    @keyframes ecNo{ 20%,60%{ transform:translateX(-5px); } 40%,80%{ transform:translateX(5px); } }
     .ec-new{ margin-bottom:6px; }
     @media (prefers-reduced-motion:reduce){
       .ws-exit.spinning .xa-spin, .xa-spin circle{ animation-duration:2.6s; }
@@ -2546,13 +2549,13 @@
   </main>
 
   <!-- ---------- NOT A ROBOT ----------
-       A grid of nine squares, every one of them a garment from the archive.
-       All nine have to be chosen before the tick will take. -->
+       Nine archive garments, one to three of them camouflage. Exactly the
+       camouflage ones have to be chosen for the tick to take. -->
   <div id="eaCheck" role="dialog" aria-modal="true" aria-labelledby="eaCheckHead" aria-hidden="true">
     <div class="ec-box">
       <div class="ec-head" id="eaCheckHead">
         <span class="ec-small">Select all squares with</span>
-        <strong class="ec-big">garments</strong>
+        <strong class="ec-big">camouflage</strong>
         <span class="ec-small">Click verify once there are none left</span>
       </div>
       <div class="ec-grid" id="ecGrid"></div>
@@ -2560,8 +2563,8 @@
         <button type="button" class="ec-new" id="ecNew" aria-label="New squares">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8 A5 5 0 1 1 11.5 4.4"/><path d="M11.9 1.8 L11.6 4.6 L8.8 4.4"/></svg>
         </button>
-        <span class="ec-count" id="ecCount" aria-live="polite">0 / 9</span>
-        <button type="button" class="ec-ok" id="ecOk" disabled aria-label="Verify">
+        <span class="ec-count" id="ecCount" aria-live="polite"></span>
+        <button type="button" class="ec-ok" id="ecOk" aria-label="Verify">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 8.6 L6.6 11.6 L12.6 4.6"/></svg>
         </button>
       </div>
@@ -3430,7 +3433,9 @@
          stand in a grid; every square has to be chosen. Verified, the page
          comes back, the circle runs again and turns into a tick, the box is
          ticked, and Access comes up in ink. */
-      const POOL  = 27;                       // /patterns/earlyaccess/check/01..27.jpg
+      /* /patterns/earlyaccess/check: cNN.jpg camouflage, pNN.jpg plain —
+         each the garment's primary photograph, 260px. Sorted by eye. */
+      const CAMO  = 47, PLAIN = 79;
       const check = document.getElementById('eaCheck');
       const grid  = document.getElementById('ecGrid');
       const count = document.getElementById('ecCount');
@@ -3439,21 +3444,33 @@
       const mark  = document.getElementById('wsExit');
       let verified = false, checking = false;
 
-      function deal(){
-        const n = [...Array(POOL)].map((_, i) => i + 1);
-        for (let i = n.length - 1; i > 0; i--){
+      const pick = (n, k) => {
+        const a = [...Array(n)].map((_, i) => i + 1);
+        for (let i = a.length - 1; i > 0; i--){
           const j = Math.floor(Math.random() * (i + 1));
-          [n[i], n[j]] = [n[j], n[i]];
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a.slice(0, k);
+      };
+      function deal(){
+        const c = 1 + Math.floor(Math.random() * 3);          // 1, 2 or 3
+        const tiles = pick(CAMO, c).map(k => ({ f:'c' + String(k).padStart(2, '0'), camo:true }))
+          .concat(pick(PLAIN, 9 - c).map(k => ({ f:'p' + String(k).padStart(2, '0'), camo:false })));
+        for (let i = tiles.length - 1; i > 0; i--){
+          const j = Math.floor(Math.random() * (i + 1));
+          [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
         }
         grid.innerHTML = '';
-        n.slice(0, 9).forEach((k, i) => {
+        count.textContent = '';
+        tiles.forEach((t, i) => {
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'ec-tile';
+          if (t.camo) b.dataset.c = '1';
           b.setAttribute('aria-pressed', 'false');
           b.setAttribute('aria-label', 'Square ' + (i + 1));
           const im = document.createElement('img');
-          im.src = '/patterns/earlyaccess/check/' + String(k).padStart(2, '0') + '.jpg';
+          im.src = '/patterns/earlyaccess/check/' + t.f + '.jpg';
           im.alt = '';
           im.draggable = false;
           b.appendChild(im);
@@ -3461,16 +3478,15 @@
             const on = !b.classList.contains('sel');
             b.classList.toggle('sel', on);
             b.setAttribute('aria-pressed', on ? 'true' : 'false');
-            tally();
+            count.textContent = '';
           });
           grid.appendChild(b);
         });
-        tally();
       }
-      function tally(){
-        const n = grid.querySelectorAll('.ec-tile.sel').length;
-        count.textContent = n + ' / 9';
-        ok.disabled = n < 9;
+      /* right only when every camouflage square is chosen and nothing else */
+      function passed(){
+        return [...grid.querySelectorAll('.ec-tile')].every(b =>
+          b.classList.contains('sel') === (b.dataset.c === '1'));
       }
       function spin(ms, then){
         mark.classList.remove('ticked');
@@ -3510,7 +3526,13 @@
         e.preventDefault();
         openCheck();
       });
-      ok.addEventListener('click', () => { if (!ok.disabled) closeCheck(true); });
+      ok.addEventListener('click', () => {
+        if (passed()){ closeCheck(true); return; }
+        const box = check.querySelector('.ec-box');
+        box.classList.remove('ec-no'); void box.offsetWidth; box.classList.add('ec-no');
+        deal();
+        count.textContent = 'Please try again.';
+      });
       fresh.addEventListener('click', deal);
       document.addEventListener('keydown', e => {
         if (e.key === 'Escape' && document.body.classList.contains('ea-checking')) closeCheck(false);
