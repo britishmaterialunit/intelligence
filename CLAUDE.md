@@ -62,9 +62,12 @@ Other `*.html` at root (`*_1`, `test*`, `home`, `mtpdemo*`, `*_greenscreen`,
   photograph always packed since it has no archive `src`). Its tab's foot reads
   "Own garment · not in the archive" with an **Edit** button (`openEdit`/`keepEdit`):
   the Create panel opens filled in and every field — name, nation, type, era,
-  material — can be changed; only the photograph stays. The garment is redrawn
+  material — can be changed, and so can the photograph: the well opens holding a
+  copy of it (`mkBlob`), to crop again or swap (press or drop). Keep changes puts a
+  changed one on the piece (`blob`/`url`/`ar`, same width, `putImg`). The garment is redrawn
   (`dressGarment` again, `fits` dropped), the board saved, and its `bmu_garments`
-  row PATCHed when it has one (`own.cloud`). Archive garments have no Edit —
+  row PATCHed when it has one (`own.cloud`); a new photograph goes to the maker's
+  folder and `photo_path` (`keepCreatedPhoto`, the maker's own rows only). Archive garments have no Edit —
   their record is the archive's.
   **Created garments**: signed in, a created garment is also kept in the
   maker's account (`keepCreated`): photograph in the private bucket
