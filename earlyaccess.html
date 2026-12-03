@@ -47,11 +47,46 @@
   <meta name="twitter:image:alt" content="British Material Unit" />
 
   <title>Early Access | BMU</title>
-  <!-- Behind the number (see /nsn.js). A browser that has not entered it
-       is sent to the home page before anything is painted. -->
+  <!-- Behind the number (see /nsn.js). A tab that has not entered it —
+       somebody who typed the address in — gets the lock (#eaGate) instead of
+       the page, set before anything is painted. Entering the number there
+       reloads into the page. -->
   <script>
-    try { if (localStorage.getItem('bmu.ea') !== '1') location.replace('/'); } catch(_){}
+    try { if (sessionStorage.getItem('bmu.ea') !== '1') document.documentElement.classList.add('ea-locked'); }
+    catch(_){ document.documentElement.classList.add('ea-locked'); }
   </script>
+  <style>
+    html.ea-locked #partner,
+    html.ea-locked .ws-dock,
+    html.ea-locked #siteFooter{ display:none !important; }
+    #eaGate{ display:none; }
+    html.ea-locked #eaGate{
+      position:fixed; inset:0; z-index:60;
+      display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px;
+    }
+    /* the home row's locked box, on its own */
+    .nsn-gate{
+      position:relative;
+      width:min(80vw, 240px);
+      height:32px; line-height:29px;
+      border:1.5px solid #e0e0e0;
+      color:#c8c8c8;
+      font-size:13px; text-align:center; white-space:nowrap;
+      cursor:pointer;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .nsn-gate .ea-lock{
+      position:absolute; left:50%; top:50%;
+      width:15px; height:15px;
+      transform:translate(-50%, -50%);
+      pointer-events:none;
+    }
+    .ea-gate-note{
+      margin:0;
+      font-size:10.5px; letter-spacing:.14em; text-transform:uppercase;
+      color:#b4b4b4;
+    }
+  </style>
 
 
   <style>
@@ -2230,6 +2265,11 @@
      state the home page earns with a click is simply where this one starts.
      Every body.entered rule in the shared chrome depends on it. -->
 <body class="entered">
+  <!-- The lock, for a tab that has not entered the number. See the head. -->
+  <div id="eaGate">
+    <div class="nsn-gate" role="button" tabindex="0" aria-label="Early Access, enter the number">Early Access<img class="ea-lock" src="/lock-solid.svg" alt="" aria-hidden="true" /></div>
+    <p class="ea-gate-note">Enter the number</p>
+  </div>
   <!-- The pattern that is already there — see #camoField in the stylesheet. -->
   <div id="camoField" aria-hidden="true"></div>
 
@@ -2311,52 +2351,12 @@
            The terms grow out of it: wider first, then upward, which is the
            Operations box run the other way up. -->
       <div class="ws-dock" id="wsDock">
-        <div class="ws-terms" id="wsTerms" aria-hidden="true">
-          <div class="ws-terms-inner">
-            <div class="ws-terms-head">
-              <h2 id="wsPolicyTitle">Privacy Policy</h2>
-              <button type="button" class="ws-terms-x" id="wsPolicyClose" aria-label="Close the privacy policy">&#215;</button>
-            </div>
-            <div class="ws-terms-body" id="wsPolicyBody" tabindex="0">
-
-        <h3>What is this Privacy Policy for?</h3>
-        <p>This privacy policy is for this website britishmaterialunit.com and served by British Material Unit (BMU) and governs the privacy of its users who choose to use it.</p>
-        <p>The policy sets out the different areas where user privacy is concerned and outlines the obligations &amp; requirements of the users, the website and website owners. Furthermore the way this website processes, stores and protects user data and information will also be detailed within this policy.</p>
-        <h3>The Website</h3>
-        <p>This website and its owners take a proactive approach to user privacy and ensure the necessary steps are taken to protect the privacy of its users throughout their visiting experience. This website complies to all UK national laws and requirements for user privacy.</p>
-        <h3>Use of Cookies</h3>
-        <p>This website may use cookies to better the user experience while visiting the website. Where applicable this website may use a cookie control system allowing the user on their first visit to the website to allow or disallow the use of cookies on their computer / device. This complies with recent legislation requirements for website’s to obtain explicit consent from users before leaving behind or reading files such as cookies on a users computer / device.</p>
-        <p>Cookies are small files saved to the users computers hard drive that track, save and store information about the users interactions and usage of the website. This allows the website, through its server to provide the users with a tailored experience within this website.</p>
-        <p>Users are advised that if they wish to deny the use and saving of cookies from this website on to their computers hard drive they should take necessary steps within their web browsers security settings to block all cookies from this website and its external serving vendors.</p>
-        <p>This website uses tracking software to monitor its visitors to better understand how they use it. This software is provided by Google Analytics which uses cookies to track visitor usage. The software will save a cookie to your computers hard drive in order to track and monitor your engagement and usage of the website but will not store, save or collect personal information. You can read Google’s privacy policy here for further information: <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">policies.google.com/privacy</a>.</p>
-        <p>Other cookies may be stored to your computer’s hard drive by external vendors when this website uses referral programs, sponsored links or adverts. Such cookies are used for conversion and referral tracking and typically expire after 30 days, though some may take longer. No personal information is stored, saved or collected.</p>
-        <h3>Contact &amp; Communication</h3>
-        <p>Users contacting this website and/or its owners do so at their own discretion and provide any such personal details requested at their own risk. Your personal information is kept private and stored securely until a time it is no longer required or has no use, as detailed in the Data Protection Act 1998. Every effort has been made to ensure a safe and secure form to email submission process but advise users using such form to email processes that they do so at their own risk.</p>
-        <p>This website and its owners use any information submitted to provide you with further information about the products / services they offer or to assist you in answering any questions or queries you may have submitted. This includes using your details to subscribe you to any email newsletter program the website operates but only if this was made clear to you and your express permission was granted when submitting any form to email process. Or whereby you the consumer have previously purchased from or enquired about purchasing from the company a product or service that the email newsletter relates to. This is by no means an entire list of your user rights in regard to receiving email marketing material. Your details are not passed on to any third parties.</p>
-        <h3>External Links</h3>
-        <p>Although this website only looks to include quality, safe and relevant external links users should always adopt a policy of caution before clicking any external web links mentioned throughout this website.</p>
-        <p>The owners of this website cannot guarantee or verify the contents of any externally linked website despite their best efforts. Users should therefore note they click on external links at their own risk and this website and its owners cannot be held liable for any damages or implications caused by visiting any external links mentioned.</p>
-        <p>Some of those links are to our partners. We name them on this site and link to them &mdash; Ramco, whose Operation Upcycle initiative is at operationupcycle.co.uk, East West, and the sourcing, development and remanufacturing partners shown in our footer. They are separate organisations and we do not control what they do. Following a link to one of them takes you off this site, and from that point their own privacy notice applies rather than this one. Naming a partner here is not an endorsement of their data practices, and you should read their notice before giving them anything. We do not pass your details to a partner unless you have asked us to put you in touch, and we will say so at the time.</p>
-        <h3>Adverts and Sponsored Links</h3>
-        <p>This website may contain sponsored links and adverts. These will typically be served through our advertising partners, to whom may have detailed privacy policies relating directly to the adverts they serve.</p>
-        <p>Clicking on any such adverts will send you to the advertisers website through a referral program which may use cookies and will tracks the number of referrals sent from this website. This may include the use of cookies which may in turn be saved on your computer’s hard drive. Users should therefore note they click on sponsored external links at their own risk and this website and its owners cannot be held liable for any damages or implications caused by visiting any external links mentioned.</p>
-        <h3>Social Media Platforms</h3>
-        <p>Communication, engagement and actions taken through external social media platforms that this website and its owners participate on are custom to the terms and conditions as well as the privacy policies held with each social media platform respectively.</p>
-        <p>Users are advised to use social media platforms wisely and communicate / engage upon them with due care and caution in regard to their own privacy and personal details. This website nor its owners will ever ask for personal or sensitive information through social media platforms and encourage users wishing to discuss sensitive details to contact them through primary communication channels such as by telephone or email.</p>
-        <p>This website may use social sharing buttons which help share web content directly from web pages to the social media platform in question. Users are advised before using such social sharing buttons that they do so at their own discretion and note that the social media platform may track and save your request to share a web page respectively through your social media platform account.</p>
-        <h3>Shortened Links in Social Media</h3>
-        <p>This website and its owners through their social media platform accounts may share web links to relevant web pages. By default some social media platforms shorten lengthy url’s [web addresses].</p>
-        <p>Users are advised to take caution and good judgement before clicking any shortened url’s published on social media platforms by this website and it’s owners. Despite the best efforts to ensure only genuine url’s are published many social media platforms are prone to spam and hacking and therefore this website and it’s owners cannot be held liable for any damages or implications caused by visiting any shortened links.</p>
-            </div>
-          </div>
-        </div>
-
         <div class="ws-msg" id="wsMsg" role="status"></div>
         <div class="ws-agree-grow" id="wsAgreeGrow">
         <label class="ws-agree" for="wsAgree">
           <input type="checkbox" id="wsAgree" name="Early access understood" value="yes">
           <span class="ws-agree-box" aria-hidden="true"></span>
-          <span class="ws-agree-text">I understand this is an early-access pattern and agree to the <button type="button" class="ws-policy-open" id="wsPolicyOpen">Privacy Policy</button>.</span>
+          <span class="ws-agree-text">I understand this is an early-access pattern.</span>
         </label>
         </div>
 
@@ -3270,59 +3270,11 @@
 
       /* the dock, the fall and the way back below are the Repository
          sheet's own */
-      /* ---------- the terms, grown out of the button ----------
-         The Operations box the other way up. There is nothing below a box
-         that is already resting on the bottom edge, so the dock widens
-         first and the paper climbs out of the top of the button.
-
-         The scroll inside it is its own: a wheel that reaches the end of
-         the paper must not carry on and take the page with it, and a press
-         anywhere outside puts it away. */
+      /* No policy here — it is a pattern being downloaded — so there is no
+         paper to grow out of the dock. The way back still asks after it. */
       const dock  = document.getElementById('wsDock');
-      const terms = document.getElementById('wsTerms');
-      const open  = document.getElementById('wsPolicyOpen');
-      const shut  = document.getElementById('wsPolicyClose');
-      const body  = document.getElementById('wsPolicyBody');
-      let lastFocus = null;
-
-      const isOpen = () => dock.classList.contains('ws-open');
-
-      function openTerms(){
-        if (isOpen()) return;
-        lastFocus = document.activeElement;
-        dock.classList.add('ws-open');
-        terms.setAttribute('aria-hidden', 'false');
-        body.scrollTop = 0;
-        /* after the climb, not during it — focusing a box that is still
-           0px tall scrolls the page to find it */
-        setTimeout(() => { if (isOpen()) body.focus({ preventScroll:true }); }, 420);
-      }
-      function closeTerms(){
-        if (!isOpen()) return;
-        dock.classList.remove('ws-open');
-        terms.setAttribute('aria-hidden', 'true');
-        if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll:true });
-      }
-
-      /* The label wraps the checkbox, so a press on the link inside it would
-         otherwise tick the box on the way past. */
-      open.addEventListener('click', e => {
-        e.preventDefault();
-        e.stopPropagation();
-        isOpen() ? closeTerms() : openTerms();
-      });
-      shut.addEventListener('click', closeTerms);
-      document.addEventListener('keydown', e => {
-        if (e.key === 'Escape') closeTerms();
-      });
-      /* a press outside the dock puts the paper away; a press inside it,
-         including on the button and the agreement, leaves it open */
-      document.addEventListener('pointerdown', e => {
-        if (!isOpen()) return;
-        const t = e.target;
-        if (t && t.nodeType && dock.contains(t)) return;
-        closeTerms();
-      });
+      const isOpen = () => false;
+      function closeTerms(){}
 
       /* ---------- THE REST OF THE FALL ----------
          The home page hands the box over part way down and says how far it

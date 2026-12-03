@@ -10,7 +10,7 @@
    checks it.
 
    On the home page the header row's Early Access box opens the same mask
-   after three presses. It types in where the padlock stood, and the word
+   on one press. It types in where the padlock stood, and the word
    stays greyed behind it.
 
    A right number opens /earlyaccess. On the home page it runs the
@@ -28,7 +28,7 @@
   var HASH  = 'ee2633cabfdef2e9ad8765fe174aca9480cf6bd1259b22acc1fd20d6041bc8f8';
   var SHAPE = [4, 2, 3, 4];
   var LEN   = 13;
-  var KEY   = 'bmu.ea';   // localStorage: this browser has been let in
+  var KEY   = 'bmu.ea';   // sessionStorage: this tab has entered the number
 
   var css = [
     '.nsn{ position:relative; display:inline-flex; align-items:center; white-space:nowrap;',
@@ -61,10 +61,10 @@
        where the padlock stood */
     /* `translate`, not transform: the shake animates transform, and the
        two must not overwrite one another */
-    '#earlyBtn .nsn{ position:absolute; left:50%; top:50%; translate:-50% -50%; color:#a9a9a9; }',
-    '#earlyBtn.nsn-open{ color:#ececec !important; cursor:text !important; }',
-    '#earlyBtn .ea-lock{ transition:opacity .3s cubic-bezier(.4,0,.2,1); }',
-    '#earlyBtn.nsn-open .ea-lock{ opacity:0; }',
+    '#earlyBtn .nsn, .nsn-gate .nsn{ position:absolute; left:50%; top:50%; translate:-50% -50%; color:#a9a9a9; }',
+    '#earlyBtn.nsn-open, .nsn-gate.nsn-open{ color:#ececec !important; cursor:text !important; }',
+    '#earlyBtn .ea-lock, .nsn-gate .ea-lock{ transition:opacity .3s cubic-bezier(.4,0,.2,1); }',
+    '#earlyBtn.nsn-open .ea-lock, .nsn-gate.nsn-open .ea-lock{ opacity:0; }',
     '@media (prefers-reduced-motion:reduce){ .nsn.bad{ animation:none; } .nsn.live .nsn-c.next{ animation:none; } }'
   ].join('\n');
   var st = document.createElement('style');
@@ -83,7 +83,9 @@
   }
 
   function go(){
-    try { localStorage.setItem(KEY, '1'); } catch(_){}
+    try { sessionStorage.setItem(KEY, '1'); } catch(_){}
+    /* already on the page, behind its own lock: open it where it stands */
+    if (/^\/earlyaccess/.test(location.pathname)){ location.reload(); return; }
     if (typeof window.bmuEarlyGo === 'function'){ window.bmuEarlyGo(); return; }
     window.location.href = '/earlyaccess';
   }
@@ -274,10 +276,12 @@
     });
   });
 
-  /* ---------- the home page's box: three presses ---------- */
-  var btn = document.getElementById('earlyBtn');
-  if (btn){
-    var presses = 0, last = 0, bm = null;
+  /* ---------- a box that is a lock: one press ----------
+     The home row's Early Access box, and the lock /earlyaccess shows a
+     browser that arrives without the number. One press types the stars in
+     where the padlock stood; the word stays greyed behind them. */
+  function lockBox(btn, auto){
+    var bm = null, y0 = 0;
     /* The box is 70px wide on a phone. The mask is set to whatever size
        fits inside it with a little room either side, and never larger than
        the box's own type. */
@@ -289,27 +293,23 @@
       var size = Math.min(base, base * w / need);
       el.style.fontSize = Math.max(6, size).toFixed(2) + 'px';
     }
-    btn.addEventListener('click', function(e){
+    function start(){
       if (bm){ bm.open(); return; }
-      var now = Date.now();
-      presses = (now - last < 700) ? presses + 1 : 1;
-      last = now;
-      if (presses < 3) return;
-      presses = 0;
+      y0 = window.scrollY;
       btn.classList.add('nsn-open');
       bm = track(Mask(btn, fitBox));
       bm.onclose = function(){ bm = null; btn.classList.remove('nsn-open'); };
       bm.open();
-    });
+    }
+    btn.addEventListener('click', start);
     window.addEventListener('resize', function(){ if (bm) fitBox(bm.el); });
+    if (auto) start();
 
     /* Moving away from the box puts the padlock back: a scroll, a wheel, a
        swipe, the arrow, or a press anywhere else. Left open, the focused
        field held the page while it was being carried to the footer and it
        stopped half way. */
-    var y0 = 0;
     function away(){ if (bm) bm.dismiss(); }
-    btn.addEventListener('click', function(){ if (bm) y0 = window.scrollY; });
     window.addEventListener('wheel', away, { passive:true, capture:true });
     window.addEventListener('touchmove', away, { passive:true, capture:true });
     window.addEventListener('scroll', function(){
@@ -324,6 +324,11 @@
           !(e.target && e.target.classList && e.target.classList.contains('nsn-in'))) away();
     }, true);
   }
+  var btn = document.getElementById('earlyBtn');
+  if (btn) lockBox(btn, false);
+  document.querySelectorAll('.nsn-gate').forEach(function(g){
+    if (document.documentElement.classList.contains('ea-locked')) lockBox(g, true);
+  });
 
   /* Back from /earlyaccess through the browser's cache: the page comes back
      exactly as it was left, mask full and inked. Put the locks back. */
