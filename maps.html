@@ -17369,7 +17369,6 @@
       mkcEl().querySelector('.mkc-ok').addEventListener('click', mkCropApply);
       mk('mkCrop').addEventListener('click', mkCropOpen);
       function mkTake(f){
-        if (mkEdit){ mk('mkMsg').textContent = 'The photograph stays — make a new garment for a new one'; return; }
         if (!f || !isImage(f)){ mk('mkMsg').textContent = 'That is not a photograph this can read'; return; }
         if (mkUrl) URL.revokeObjectURL(mkUrl);
         mkBlob = f; mkUrl = URL.createObjectURL(f);
@@ -17403,8 +17402,10 @@
       /* ---------- EDITING A CREATED GARMENT ----------
          A garment made here is the reader's to change: Edit on its tab's
          foot opens the Create panel filled in with its record — name,
-         nation, type, era, material, all of it. Only the photograph stays.
-         An archive garment has no Edit: its record is the archive's. */
+         nation, type, era, material, all of it — and its photograph, which
+         can be cropped again or swapped for another (press the well, or drop
+         one on it). An archive garment has no Edit: its record is the
+         archive's. */
       let mkEdit = null;          // the board garment being edited
       function openEdit(it){
         if (!it.own) return;
@@ -17414,16 +17415,19 @@
         const o = it.own;
         mk('mkName').value = o.name; mk('mkNation').value = o.nation; mk('mkCat').value = o.cat;
         mk('mkEra').value = o.era; mk('mkMat').value = o.mat;
-        mk('mkShot').src = it.url; mk('mkShot').hidden = false;
-        mk('mkCrop').hidden = true;
-        mk('mkPick').disabled = true;
+        // the panel works on its own copy of the photograph: the board's is changed only on Keep
+        mkBlob = it.blob; mkUrl = URL.createObjectURL(it.blob); mkFr = null;
+        mk('mkShot').src = mkUrl; mk('mkShot').hidden = false;
+        mk('mkCrop').hidden = false;
         makeEl.querySelector('.sd-head').textContent = 'Edit the garment';
         mk('mkGo').textContent = 'Keep changes';
         mk('mkName').focus();
       }
       async function keepEdit(){
         const it = mkEdit;
+        if (!mkcEl().hidden) await mkCropApply();
         const was = it.own || {};
+        const pic = mkBlob && mkBlob !== it.blob ? mkBlob : null;   // a new photograph, or the old one cropped
         const own = cleanOwn({ name:mk('mkName').value, nation:mk('mkNation').value, cat:mk('mkCat').value,
                                era:mk('mkEra').value, mat:mk('mkMat').value, ref:was.ref, cloud:was.cloud });
         if (!own){ mk('mkMsg').textContent = 'Give it a name'; mk('mkName').focus(); return; }
@@ -17431,6 +17435,16 @@
         if (!byId(it.id) || !it.own) return;      // taken off the board meanwhile
         it.own = own;
         OWN.set(it.garment, own);
+        if (pic){
+          try {
+            const ar = await measure(pic), url = URL.createObjectURL(pic), im = await readyImg(it, url);
+            if (!items.includes(it)){ URL.revokeObjectURL(url); return; }
+            URL.revokeObjectURL(it.url);
+            // the same width on the board, the new photograph's own shape
+            Object.assign(it, { blob:pic, url, ar });
+            putImg(it, im);
+          } catch { say('That photograph could not be read · the record is changed'); }
+        }
         // its faces are drawn again from the record, sized afresh
         it.el.querySelectorAll('.rf-head, .rf-panel, .rf-dots, .rf-mode').forEach(el => el.remove());
         fits.delete(it.garment);
@@ -17446,7 +17460,34 @@
               headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' },
               body:JSON.stringify({ name:own.name, nation:own.nation, cat:own.cat, era:own.era, mat:own.mat }) });
           } catch (err){ console.warn('[BMU] created garment row not changed', err); }
+          if (pic && byId(it.id) && it.blob === pic) keepCreatedPhoto(own.cloud, pic);
         }
+      }
+      /* A changed photograph follows the garment into its maker's created
+         garments: put in their folder, the row pointed at it, the old one
+         taken away. Only the maker's own — the bucket lets a maker read only
+         their own folder, so a photograph an admin put in theirs would be
+         lost to the maker; the board carries the new one either way. */
+      async function keepCreatedPhoto(id, blob){
+        const got = storedSession();
+        const me = got && got.ses.user;
+        if (!me || !me.id) return;
+        try {
+          const rows = await (await sb(`/rest/v1/bmu_garments?id=eq.${encodeURIComponent(id)}&select=owner_id,photo_path`)).json();
+          const row = Array.isArray(rows) && rows[0];
+          if (!row || row.owner_id !== me.id) return;
+          const pic = await smaller(blob, 2400);
+          const path = `${me.id}/${crypto.randomUUID()}.${picExt(pic)}`;
+          await sb(`/storage/v1/object/${GBUCKET}/${path}`, { method:'POST',
+            headers:{ 'Content-Type':pic.type || 'image/png', 'x-upsert':'false' }, body:pic });
+          await sb(`/rest/v1/bmu_garments?id=eq.${encodeURIComponent(id)}`, { method:'PATCH',
+            headers:{ 'Content-Type':'application/json', Prefer:'return=minimal' },
+            body:JSON.stringify({ photo_path:path }) });
+          mnThumbs.delete(row.photo_path);
+          if (row.photo_path && row.photo_path !== path)
+            sb(`/storage/v1/object/${GBUCKET}/${row.photo_path.split('/').map(encodeURIComponent).join('/')}`,
+               { method:'DELETE' }).catch(() => {});
+        } catch (err){ console.warn('[BMU] created garment photograph not changed', err); }
       }
 
       /* ---------- CREATED GARMENTS ----------
