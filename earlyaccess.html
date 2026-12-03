@@ -2241,11 +2241,19 @@
        away, and the grid stands alone. Verified, the circle runs again and
        becomes a tick, the box is ticked and Access comes up in ink.
        ============================================================ */
-    .xa-spin, .xa-tick{ display:none; }
-    .ws-exit.spinning .xa-cross, .ws-exit.ticked .xa-cross{ display:none; }
-    .ws-exit.spinning, .ws-exit.ticked{ opacity:.85; cursor:default; }
-    .ws-exit.spinning .xa-spin{
-      display:block;
+    /* Every face of the mark is drawn at once and only one is lit: each
+       change — cross, circle, tick, lock — is a cross-fade, never a cut.
+       (The arrow it becomes on the way home stays a cut; see .to-arrow.) */
+    .ws-exit .xa-cross, .xa-spin, .xa-tick, .xa-lock{
+      opacity:0;
+      transition:opacity .3s cubic-bezier(.4,0,.2,1);
+    }
+    .ws-exit .xa-cross{ opacity:1; }
+    .ws-exit.spinning .xa-cross, .ws-exit.ticked .xa-cross, .ws-exit.locked .xa-cross{ opacity:0; }
+    .ws-exit.spinning .xa-spin, .ws-exit.ticked .xa-tick, .ws-exit.locked .xa-lock{ opacity:1; }
+    .ws-exit.spinning, .ws-exit.ticked, .ws-exit.locked{ opacity:.85; cursor:default; }
+    .xa-lock rect{ fill:#000; stroke:#000; }
+    .xa-spin{
       transform-origin:8px 8px;
       animation:xaTurn 1.3s linear infinite;
     }
@@ -2260,13 +2268,10 @@
       50% { stroke-dasharray:26 38; stroke-dashoffset:-6; }
       100%{ stroke-dasharray:1 38;  stroke-dashoffset:-37.7; }
     }
-    .ws-exit.ticked .xa-tick{ display:block; }
-    .xa-tick path{ stroke-dasharray:16; stroke-dashoffset:16; animation:xaTick .38s cubic-bezier(.4,0,.2,1) forwards; }
+    .xa-tick path{ stroke-dasharray:16; stroke-dashoffset:16; }
+    .ws-exit.ticked .xa-tick path{ animation:xaTick .38s cubic-bezier(.4,0,.2,1) .12s forwards; }
     @keyframes xaTick{ to{ stroke-dashoffset:0; } }
 
-    /* Access waits in grey until the check is passed */
-    .ws-access.ea-wait{ color:#c8c8c8; border-color:#e0e0e0; cursor:default; }
-    .ws-access.ea-wait:hover{ background:var(--bg); }
 
     /* everything behind the grid goes */
     body.ea-fading #partner, body.ea-fading .ws-dock, body.ea-fading #siteHead{ transition:opacity .45s cubic-bezier(.4,0,.2,1); }
@@ -2524,7 +2529,7 @@
         </label>
         </div>
 
-        <button type="button" class="ws-access ea-wait" id="wsSend">Access</button>
+        <button type="button" class="ws-access" id="wsSend">Access</button>
         <button type="button" class="ws-exit" id="wsExit" aria-label="Exit to the home page">
           <!-- both marks in the one box, the same way the home page carries
                them, so pressing this swaps straight to the arrow the next
@@ -2541,6 +2546,8 @@
             <!-- the check's loading mark: a circle catching up to itself -->
             <g class="xa-spin"><circle cx="8" cy="8" r="6"/></g>
             <g class="xa-tick"><path d="M3.4 8.6 L6.6 11.6 L12.6 4.6"/></g>
+            <!-- Access pressed before the check: the way on is locked -->
+            <g class="xa-lock"><rect x="3.6" y="7.3" width="8.8" height="6.6" rx="1"/><path d="M5.5 7.3 V5.4 A2.5 2.5 0 0 1 10.5 5.4 V7.3"/></g>
           </svg>
         </button>
       </div>
@@ -2554,7 +2561,7 @@
   <div id="eaCheck" role="dialog" aria-modal="true" aria-labelledby="eaCheckHead" aria-hidden="true">
     <div class="ec-box">
       <div class="ec-head" id="eaCheckHead">
-        <span class="ec-small">Select all squares with</span>
+        <span class="ec-small">Select all garments with</span>
         <strong class="ec-big">camouflage</strong>
         <span class="ec-small">Click verify once there are none left</span>
       </div>
@@ -3496,6 +3503,8 @@
       function openCheck(){
         if (checking || verified) return;
         checking = true;
+        clearTimeout(lockT);
+        mark.classList.remove('locked');
         agree.closest('.ws-agree').classList.remove('ws-bad');
         say('');
         deal();
@@ -3515,7 +3524,6 @@
           agree.checked = true;
           verified = true;
           checking = false;
-          send.classList.remove('ea-wait');
           setTimeout(() => mark.classList.remove('ticked'), 1800);
         });
       }
@@ -3539,15 +3547,23 @@
       });
       /* the mark is a loading circle and a tick for a while: not a way out */
       mark.addEventListener('click', e => {
-        if (checking || mark.classList.contains('ticked')) e.stopImmediatePropagation();
+        if (checking || mark.classList.contains('ticked') || mark.classList.contains('locked')) e.stopImmediatePropagation();
       });
 
-      let busy = false;
+      let busy = false, lockT = 0;
       send.addEventListener('click', async () => {
         if (busy) return;
+        /* Not yet: the exit mark becomes a padlock for a moment, and the
+           box that unlocks it is marked. */
         if (!verified){
+          if (checking) return;
           agree.closest('.ws-agree').classList.add('ws-bad');
-          say('Please confirm you\u2019re not a robot.', true);
+          clearTimeout(lockT);
+          mark.classList.add('locked');
+          lockT = setTimeout(() => {
+            mark.classList.remove('locked');
+            agree.closest('.ws-agree').classList.remove('ws-bad');
+          }, 1400);
           return;
         }
         busy = true;

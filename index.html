@@ -4739,6 +4739,12 @@
 
       navRow.classList.add('no-anim', 'row-set', 'ops-engaged', 'join-mode', 'visible');
       document.body.classList.add('cue-set', 'entered');
+      /* In, so the page scrolls. This was missed here: back from the
+         Repository or Early Access sheet the door stayed shut (gate-held),
+         the document stayed one screen tall, and the way to the footer —
+         wheel or arrow — stopped dead part way. */
+      document.documentElement.classList.remove('gate-held');
+      if (window.bmuFooterCheck) setTimeout(window.bmuFooterCheck, 0);
       /* The mark is already an arrow: the sign-up sheet swapped it on the
          press rather than leaving it to turn over here. Nothing to do. */
 
