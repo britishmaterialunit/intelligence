@@ -3547,7 +3547,7 @@
       });
       /* the mark is a loading circle and a tick for a while: not a way out */
       mark.addEventListener('click', e => {
-        if (checking || mark.classList.contains('ticked') || mark.classList.contains('locked')) e.stopImmediatePropagation();
+        if (checking || ['ticked','locked','spinning'].some(c => mark.classList.contains(c))) e.stopImmediatePropagation();
       });
 
       let busy = false, lockT = 0;
@@ -3566,21 +3566,29 @@
           }, 1400);
           return;
         }
+        /* No words: the exit mark loads, the file goes, and it ticks. */
         busy = true;
-        say('Preparing\u2026');
+        say('');
+        mark.classList.remove('ticked', 'locked');
+        mark.classList.add('spinning');
+        const beat = new Promise(r => setTimeout(r, 900));
         try {
           const r = await fetch(PDF, { method:'HEAD', cache:'no-store' });
           if (!r.ok) throw new Error(r.status);
+          await beat;
           const a = document.createElement('a');
           a.href = PDF;
           a.download = NAME;
           document.body.appendChild(a);
           a.click();
           a.remove();
-          say('Downloading the pattern.');
+          mark.classList.remove('spinning');
+          mark.classList.add('ticked');
+          setTimeout(() => { mark.classList.remove('ticked'); busy = false; }, 1800);
         } catch (_){
+          await beat;
+          mark.classList.remove('spinning');
           say('The pattern PDF is on its way \u2014 please check back soon.', true);
-        } finally {
           busy = false;
         }
       });
