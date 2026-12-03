@@ -4094,13 +4094,18 @@
        Archive's sequence, held at the end instead of let go of: converge,
        widen, back down to one box reading Access, then down the screen to
        the foot of it — and there it stays. */
-    function goRepo(ev){
-      if (ev) ev.preventDefault();
-      warmRepo();
+    /* `to` is the page the box lands on. Early Access leaves by this same
+       door once its number has been entered (see /nsn.js): the box reads
+       Access, falls to the foot of the screen, and /earlyaccess puts its
+       own Access button there. */
+    function goRepo(ev, to){
+      if (ev && ev.preventDefault) ev.preventDefault();
+      const dest = typeof to === 'string' ? to : '/repository';
+      if (dest === '/repository') warmRepo();
       if (leaving) return;
-      if (joinState !== 'off' || opsState !== 'closed'){ location.href = '/repository'; return; }
+      if (joinState !== 'off' || opsState !== 'closed'){ location.href = dest; return; }
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches){
-        location.href = '/repository';
+        location.href = dest;
         return;
       }
       leaving = true;
@@ -4149,8 +4154,25 @@
          the distance still to go is handed over, and the sign-up sheet
          starts its dock up by exactly that and finishes the fall itself —
          the box does not stop and restart, it crosses the seam mid-move. */
-      later(() => { window.location.href = '/repository'; }, 560 + 300);
+      later(() => { window.location.href = dest; }, 560 + 300);
     }
+
+    /* ---------- EARLY ACCESS, ONCE THE NUMBER IS RIGHT ----------
+       Called by /nsn.js. From the header row it goes at once; from the
+       footer the page rides back to the top first, the way the footer's
+       Join and Repository do, and goes from the row. */
+    window.bmuEarlyGo = function(){
+      try {
+        const l = document.createElement('link');
+        l.rel = 'prefetch'; l.href = '/earlyaccess'; l.as = 'document';
+        document.head.appendChild(l);
+      } catch(_){}
+      if (window.scrollY < 40 && opsState === 'closed'){ goRepo(null, '/earlyaccess'); return; }
+      const wasOpen = opsState !== 'closed';
+      if (wasOpen) closeOps();
+      window.scrollTo({ top:0, behavior:'smooth' });
+      setTimeout(() => goRepo(null, '/earlyaccess'), wasOpen ? 1200 : 720);
+    };
 
     /* Straight down to the dock's line, at the size it already is, and no
        fade: the last frame of this page is the box standing exactly where
@@ -4910,16 +4932,7 @@
       if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); press(); }
     });
   });
-  /* Early Access, parked: the footer link shows its padlock and goes nowhere */
-  document.querySelectorAll('.foot-locked').forEach(a => {
-    let t;
-    a.addEventListener('click', e => {
-      e.preventDefault();
-      clearTimeout(t);
-      a.classList.add('flash');
-      t = setTimeout(() => a.classList.remove('flash'), 1100);
-    });
-  });
+  /* Early Access: the footer link opens the number — see /nsn.js */
 </script>
 
   <script>
@@ -5298,5 +5311,6 @@
     else window.addEventListener('load', function(){ setTimeout(fill, 1200); });
   })();
 </script>
+  <script src="/nsn.js"></script>
 </body>
 </html>

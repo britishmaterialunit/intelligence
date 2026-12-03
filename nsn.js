@@ -1,0 +1,287 @@
+/* ============================================================
+   EARLY ACCESS — THE NUMBER
+   Early Access is locked, and the key is a stock number: thirteen digits
+   in the NATO Stock Number's own shape, 4-2-3-4. There is no box and no
+   Enter button. Pressing the footer's Early Access types the mask out
+   beside the padlock, as far from the lock as the lock is from the word,
+   and the reader types into it. Each digit lands in ink over a grey star.
+   Backspace takes them back off. Enter checks the number; a phone's number
+   pad usually has no Enter key, so on a touch screen the thirteenth digit
+   checks it.
+
+   On the home page the header row's Early Access box opens the same mask
+   after three presses. It types in where the padlock stood, and the word
+   stays greyed behind it.
+
+   A right number opens /earlyaccess. On the home page it runs the
+   Repository departure first (window.bmuEarlyGo, set by index.html); on
+   any other page it goes straight there. A wrong one shakes and clears.
+
+   Only a SHA-256 of the number is kept here. Change it with
+     printf '<13 digits>' | shasum -a 256
+   and paste the result into HASH.
+
+   One file because the footer is on seven pages. It writes its own CSS.
+   ============================================================ */
+(function(){
+  'use strict';
+  var HASH  = 'ee2633cabfdef2e9ad8765fe174aca9480cf6bd1259b22acc1fd20d6041bc8f8';
+  var SHAPE = [4, 2, 3, 4];
+  var LEN   = 13;
+  var KEY   = 'bmu.ea';   // localStorage: this browser has been let in
+
+  var css = [
+    '.nsn{ position:relative; display:inline-flex; align-items:center; white-space:nowrap;',
+    '  font-variant-numeric:tabular-nums; color:#c8c8c8; line-height:1; cursor:text; }',
+    '.nsn-c{ display:inline-block; width:.64em; text-align:center; transition:color .18s cubic-bezier(.4,0,.2,1); }',
+    '.nsn-c.hy{ width:.5em; }',
+    '.nsn-c.on{ color:var(--ink, #111); }',
+    /* the next slot to fill breathes, so it is plain whose turn it is */
+    '.nsn.live .nsn-c.next{ animation:nsnBlink 1.05s steps(1) infinite; }',
+    '@keyframes nsnBlink{ 50%{ color:transparent; } }',
+    '.nsn.bad{ animation:nsnShake .42s cubic-bezier(.36,.07,.19,.97); }',
+    '.nsn.bad .nsn-c.on{ color:#b00020; }',
+    '@keyframes nsnShake{ 20%,60%{ transform:translateX(-3px); } 40%,80%{ transform:translateX(3px); } }',
+    '.nsn.ok .nsn-c{ color:var(--ink, #111); }',
+    /* The field the keyboard types into. It sits over the mask, invisible,
+       at 16px so Safari does not zoom the page when it takes the caret. */
+    '.nsn-in{ position:absolute; inset:-6px 0; width:100%; height:auto; margin:0; padding:0; border:0;',
+    '  opacity:0; background:transparent; color:transparent; caret-color:transparent;',
+    '  font-size:16px; outline:none; -webkit-appearance:none; appearance:none; }',
+    /* the header box: the word goes back a shade more and the mask stands
+       where the padlock stood */
+    '#earlyBtn .nsn{ position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); color:#a9a9a9; }',
+    '#earlyBtn.nsn-open{ color:#ececec !important; cursor:text !important; }',
+    '#earlyBtn .ea-lock{ transition:opacity .3s cubic-bezier(.4,0,.2,1); }',
+    '#earlyBtn.nsn-open .ea-lock{ opacity:0; }',
+    '@media (prefers-reduced-motion:reduce){ .nsn.bad{ animation:none; } .nsn.live .nsn-c.next{ animation:none; } }'
+  ].join('\n');
+  var st = document.createElement('style');
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  var touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  var calm  = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  async function sha(s){
+    if (!(window.crypto && crypto.subtle)) return '';
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+    return Array.prototype.map.call(new Uint8Array(buf), function(b){
+      return ('0' + b.toString(16)).slice(-2);
+    }).join('');
+  }
+
+  function go(){
+    try { localStorage.setItem(KEY, '1'); } catch(_){}
+    if (typeof window.bmuEarlyGo === 'function'){ window.bmuEarlyGo(); return; }
+    window.location.href = '/earlyaccess';
+  }
+
+  /* One mask: built into `host`, typed out, then listening. */
+  function Mask(host, fit){
+    var el = document.createElement('span');
+    el.className = 'nsn';
+    el.setAttribute('aria-hidden', 'true');
+    var cells = [];
+    SHAPE.forEach(function(n, g){
+      if (g){
+        var h = document.createElement('span');
+        h.className = 'nsn-c hy';
+        h.dataset.ch = '-';
+        el.appendChild(h);
+        cells.push(h);
+      }
+      for (var i = 0; i < n; i++){
+        var c = document.createElement('span');
+        c.className = 'nsn-c d';
+        c.dataset.ch = '*';
+        el.appendChild(c);
+        cells.push(c);
+      }
+    });
+    var digits = cells.filter(function(c){ return c.classList.contains('d'); });
+
+    var input = document.createElement('input');
+    input.className = 'nsn-in';
+    input.type = 'text';
+    input.setAttribute('inputmode', 'numeric');
+    input.setAttribute('pattern', '[0-9]*');
+    input.setAttribute('enterkeyhint', 'go');
+    input.setAttribute('autocomplete', 'off');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('spellcheck', 'false');
+    input.setAttribute('maxlength', String(LEN));
+    input.setAttribute('aria-label', 'Early Access number, thirteen digits');
+
+    host.appendChild(el);
+    if (fit) fit(el);
+
+    var typed = false, busy = false, run = 0;
+
+    function paint(){
+      var v = input.value;
+      digits.forEach(function(c, i){
+        var on = i < v.length;
+        c.textContent = on ? v[i] : '*';
+        c.classList.toggle('on', on);
+        c.classList.toggle('next', i === v.length);
+      });
+    }
+
+    /* the stars type themselves out, then the field is live */
+    function typeOut(){
+      var my = ++run;
+      cells.forEach(function(c){ c.textContent = ''; });
+      if (calm){ cells.forEach(function(c){ c.textContent = c.dataset.ch; }); done(); return; }
+      var i = 0;
+      (function step(){
+        if (my !== run) return;
+        if (i >= cells.length){ done(); return; }
+        cells[i].textContent = cells[i].dataset.ch;
+        i++;
+        setTimeout(step, 34);
+      })();
+      function done(){ typed = true; paint(); }
+    }
+    function unType(after){
+      var my = ++run, i = cells.length;
+      typed = false;
+      el.classList.remove('live');
+      (function step(){
+        if (my !== run) return;
+        if (i <= 0){ if (after) after(); return; }
+        i--;
+        cells[i].textContent = '';
+        setTimeout(step, 18);
+      })();
+    }
+
+    async function check(){
+      if (busy) return;
+      var v = input.value;
+      if (v.length < LEN){ shake(false); return; }
+      busy = true;
+      var h = await sha(v);
+      if (h === HASH){
+        el.classList.add('ok');
+        el.classList.remove('live');
+        input.blur();
+        setTimeout(go, 260);
+        return;
+      }
+      shake(true);
+    }
+    function shake(clear){
+      el.classList.remove('bad');
+      void el.offsetWidth;
+      el.classList.add('bad');
+      setTimeout(function(){
+        el.classList.remove('bad');
+        if (clear){ input.value = ''; paint(); }
+        busy = false;
+      }, 440);
+    }
+
+    input.addEventListener('input', function(){
+      var clean = input.value.replace(/\D/g, '').slice(0, LEN);
+      if (clean !== input.value) input.value = clean;
+      if (typed) paint();
+      if (touch && clean.length === LEN) check();
+    });
+    input.addEventListener('keydown', function(e){
+      if (e.key === 'Enter'){ e.preventDefault(); check(); }
+      else if (e.key === 'Escape'){ input.blur(); }
+      e.stopPropagation();
+    });
+    input.addEventListener('focus', function(){ el.classList.add('live'); });
+    input.addEventListener('blur', function(){
+      el.classList.remove('live');
+      if (!input.value && !busy) api.close();
+    });
+    /* The field sits inside the mask, over it, so a press anywhere on the
+       stars is a press in the field. */
+    el.appendChild(input);
+
+    var api = {
+      el: el,
+      open: function(){
+        /* focus inside the press itself: iOS only raises its keyboard for a
+           focus that happens in the same gesture */
+        try { input.focus({ preventScroll:true }); } catch(_){ input.focus(); }
+        if (!typed) typeOut();
+      },
+      close: function(){
+        unType(function(){
+          if (el.parentNode) el.parentNode.removeChild(el);
+          if (api.onclose) api.onclose();
+        });
+      },
+      reset: function(){
+        run++;
+        busy = false;
+        if (el.parentNode) el.parentNode.removeChild(el);
+        if (api.onclose) api.onclose();
+      },
+      onclose: null
+    };
+    return api;
+  }
+
+  var open = [];   // every mask on the page, for the cached-restore reset
+  function track(m){
+    open.push(m);
+    return m;
+  }
+
+  /* ---------- the footer ---------- */
+  document.querySelectorAll('.foot-locked').forEach(function(a){
+    var m = null;
+    a.setAttribute('aria-label', 'Early Access, enter the number');
+    a.addEventListener('click', function(e){
+      e.preventDefault();
+      if (e.target && e.target.classList && e.target.classList.contains('nsn-in')) return;
+      if (!m){
+        m = track(Mask(a));
+        m.onclose = function(){ m = null; };
+      }
+      m.open();
+    });
+  });
+
+  /* ---------- the home page's box: three presses ---------- */
+  var btn = document.getElementById('earlyBtn');
+  if (btn){
+    var presses = 0, last = 0, bm = null;
+    /* The box is 70px wide on a phone. The mask is set to whatever size
+       fits inside it with a little room either side, and never larger than
+       the box's own type. */
+    function fitBox(el){
+      var w = btn.clientWidth - 12;
+      var base = parseFloat(getComputedStyle(btn).fontSize) || 13;
+      el.style.fontSize = base + 'px';
+      var need = el.getBoundingClientRect().width || 1;
+      var size = Math.min(base, base * w / need);
+      el.style.fontSize = Math.max(6, size).toFixed(2) + 'px';
+    }
+    btn.addEventListener('click', function(e){
+      if (bm){ bm.open(); return; }
+      var now = Date.now();
+      presses = (now - last < 700) ? presses + 1 : 1;
+      last = now;
+      if (presses < 3) return;
+      presses = 0;
+      btn.classList.add('nsn-open');
+      bm = track(Mask(btn, fitBox));
+      bm.onclose = function(){ bm = null; btn.classList.remove('nsn-open'); };
+      bm.open();
+    });
+    window.addEventListener('resize', function(){ if (bm) fitBox(bm.el); });
+  }
+
+  /* Back from /earlyaccess through the browser's cache: the page comes back
+     exactly as it was left, mask full and inked. Put the locks back. */
+  window.addEventListener('pageshow', function(e){
+    if (!e.persisted) return;
+    open.splice(0).forEach(function(m){ m.reset(); });
+  });
+})();

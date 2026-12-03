@@ -2515,16 +2515,7 @@
     }
   </script>
 <script>
-  /* Early Access, parked: the footer link shows its padlock and goes nowhere */
-  document.querySelectorAll('.foot-locked').forEach(a => {
-    let t;
-    a.addEventListener('click', e => {
-      e.preventDefault();
-      clearTimeout(t);
-      a.classList.add('flash');
-      t = setTimeout(() => a.classList.remove('flash'), 1100);
-    });
-  });
+  /* Early Access: the footer link opens the number — see /nsn.js */
 </script>
 
   <script>
@@ -3215,5 +3206,6 @@
       }
     })();
   </script>
+  <script src="/nsn.js"></script>
 </body>
 </html>
