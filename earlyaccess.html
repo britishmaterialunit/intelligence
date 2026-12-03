@@ -3453,13 +3453,29 @@
         const frame = document.querySelector('.ea-frame');
         const zin = document.getElementById('eaZin'), zout = document.getElementById('eaZout');
         const MAX = 12;
-        let s = 1, x = 0, y = 0;
+        /* A scaled <img> is only a stretched bitmap, so a zoomed corner
+           goes jagged. The gesture itself uses a CSS scale (fast); once it
+           rests, the image is laid out at the zoomed size (cs) so the
+           browser draws the SVG again, sharp. */
+        let s = 1, x = 0, y = 0, cs = 1, rest = 0;
         const img = () => document.querySelector('.ea-piece.on img');
-        const box = (im) => {                       // img's untransformed place in the frame
-          const f = im.parentElement;
-          return { l: f.offsetLeft + im.offsetLeft, t: f.offsetTop + im.offsetTop,
-                   w: im.offsetWidth, h: im.offsetHeight,
+        const base = (im) => {                      // its place at full view, in the figure
+          if (!im._b) im._b = { l: im.offsetLeft, t: im.offsetTop, w: im.offsetWidth, h: im.offsetHeight };
+          return im._b;
+        };
+        const box = (im) => {
+          const f = im.parentElement, b = base(im);
+          return { l: f.offsetLeft + b.l, t: f.offsetTop + b.t, w: b.w, h: b.h,
                    W: frame.clientWidth, H: frame.clientHeight };
+        };
+        const lay = (im) => {                       // size the img at cs, place it at its base
+          const b = base(im);
+          Object.assign(im.style, { position: 'absolute', left: b.l + 'px', top: b.t + 'px',
+            width: b.w * cs + 'px', height: b.h * cs + 'px', maxWidth: 'none', maxHeight: 'none' });
+        };
+        const unlay = (im) => {
+          ['position','left','top','width','height','maxWidth','maxHeight','transform'].forEach(k => { im.style[k] = ''; });
+          im._b = null;
         };
         const clamp = (b) => {
           const fit = (v, size, off, F) => size <= F ? (F - size) / 2 - off
@@ -3471,7 +3487,18 @@
         const apply = (ease) => {
           const im = img(); if (!im) return;
           im.classList.toggle('ease', !!ease);
-          im.style.transform = s === 1 ? '' : `translate(${x}px,${y}px) scale(${s})`;
+          clearTimeout(rest);
+          if (s === 1 && !ease) { cs = 1; unlay(im); }
+          else {
+            base(im); lay(im);
+            im.style.transform = `translate(${x}px,${y}px) scale(${s / cs})`;
+            rest = setTimeout(() => {                // settle: redraw sharp at s
+              if (s === 1) { cs = 1; im.classList.remove('ease'); unlay(im); return; }
+              if (cs === s) return;
+              im.classList.remove('ease'); cs = s; lay(im);
+              im.style.transform = `translate(${x}px,${y}px)`;
+            }, ease ? 340 : 160);
+          }
           frame.classList.toggle('zoomed', s > 1);
           zout.disabled = s <= 1; zin.disabled = s >= MAX;
         };
@@ -3485,7 +3512,13 @@
           clamp(b); apply(ease);
         };
         const mid = () => { const r = frame.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-        const reset = (ease) => { const im = img(); s = 1; x = y = 0; document.querySelectorAll('.ea-piece img').forEach(i => { i.style.transform = ''; }); if (im) apply(ease); };
+        const reset = (ease) => {
+          s = 1; x = y = 0;
+          if (ease) return apply(true);
+          clearTimeout(rest); cs = 1;
+          document.querySelectorAll('.ea-piece img').forEach(unlay);
+          frame.classList.remove('zoomed'); zout.disabled = true; zin.disabled = false;
+        };
         window.eaZoomReset = () => reset(false);
 
         zin.addEventListener('click', () => zoomAt(2, ...mid(), true));
@@ -3551,7 +3584,7 @@
           const p = pts(e);
           t = p.length === 1 && s > 1 ? { c: p[0] } : null;
         });
-        window.addEventListener('resize', () => { if (s > 1) { clamp(box(img())); apply(false); } });
+        window.addEventListener('resize', () => { if (s > 1) reset(false); });
       })();
 
       /* ---------- NOT A ROBOT ----------
